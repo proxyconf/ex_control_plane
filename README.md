@@ -42,6 +42,11 @@ config :ex_control_plane,
   # ended with RESOURCE_EXHAUSTED and reconnects with backoff.
   max_concurrent_streams: :infinity,
 
+  # Optional module implementing ExControlPlane.NodeAuthorizer. It decides
+  # whether a node may receive the cluster it names, e.g. by its client
+  # certificate. Defaults to ExControlPlane.NodeAuthorizer.AllowAll.
+  node_authorizer_mod: MyApp.NodeAuthorizer,
+
   # Optional snapshot backend used to bootstrap on a cold start
   snapshot_backend_mod: ExControlPlane.Snapshot.S3,
   snapshot_backend_args: [bucket: "bucket", key: "key"],
@@ -84,6 +89,13 @@ The ExControlPlane emits various metrics.
 [:ex_control_plane, :adapter, :generate, :start]
 [:ex_control_plane, :adapter, :generate, :stop]
 [:ex_control_plane, :adapter, :generate, :exception]
+```
+
+### Node authorization
+
+```elixir
+# measurements: %{count: 1}, metadata: %{node_id, cluster, reason}
+[:ex_control_plane, :node, :rejected]
 ```
 
 ### Snapshot read/write

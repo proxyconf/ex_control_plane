@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Node authorization.** `node_authorizer_mod` names a module implementing
+  `ExControlPlane.NodeAuthorizer`, which decides whether a node may receive the
+  cluster it names in `node.cluster`, for example by checking its TLS client
+  certificate with `ExControlPlane.NodeAuthorizer.peer_certificate/1`. It runs
+  when a stream first names its node and whenever a request names another node
+  or cluster. A rejected node ends its stream with `PERMISSION_DENIED`, and
+  `[:ex_control_plane, :node, :rejected]` is emitted. The default,
+  `ExControlPlane.NodeAuthorizer.AllowAll`, keeps the previous behaviour.
+
 ## 0.2.0 - Robustness
 
 Hardening release. The headline fix is that a reconnecting Envoy could crash its
