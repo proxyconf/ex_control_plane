@@ -30,6 +30,8 @@ defmodule ExControlPlane.AggregatedDiscoveryServiceServer do
        ) do
     case node_info(req, previous_node_info) do
       {:ok, node_info} ->
+        ensure_authorized!(node_info, previous_node_info, stream)
+
         if not is_nil(error) do
           Logger.error("ADS discovery request error #{inspect(error)}")
         end
@@ -68,6 +70,33 @@ defmodule ExControlPlane.AggregatedDiscoveryServiceServer do
   defp handle_discovery_request(req, _stream, previous_node_info) do
     Logger.error("Unexpected ADS request #{inspect(req)}, ignoring")
     previous_node_info
+  end
+
+  # Checked whenever the identity changes, so a node cannot pass the check for one
+  # cluster and then name another on the same stream.
+  defp ensure_authorized!(node_info, node_info, _stream), do: :ok
+
+  defp ensure_authorized!(node_info, _previous_node_info, stream) do
+    case ExControlPlane.NodeAuthorizer.authorizer_mod().authorize(node_info, stream) do
+      :ok ->
+        :ok
+
+      {:error, reason} ->
+        :telemetry.execute(
+          [:ex_control_plane, :node, :rejected],
+          %{count: 1},
+          Map.put(node_info, :reason, reason)
+        )
+
+        Logger.warning(
+          "ADS node #{inspect(node_info.node_id)} rejected for cluster " <>
+            "#{inspect(node_info.cluster)}: #{inspect(reason)}"
+        )
+
+        raise GRPC.RPCError,
+          status: :permission_denied,
+          message: "Node is not allowed to receive this cluster's configuration"
+    end
   end
 
   defp node_info(%DiscoveryRequest{node: %Node{id: node_id, cluster: cluster}}, _previous) do
